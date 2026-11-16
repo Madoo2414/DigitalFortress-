@@ -1,0 +1,642 @@
+openapi: 3.0.3
+info:
+  title: Fortress Authentication & Authorization API
+  version: 1.0.0
+  description: >-
+    Production-grade, modular monolith authentication and authorization RESTful
+    API built with Express 5, Node.js, MongoDB, and Mongoose. Featuring JWT-based
+    access tokens, refresh token rotation with SHA-256 database hashing, password
+    recovery workflows, Nodemailer email verification, and Zod request validation.
+  contact:
+    name: Fortress Engineering Team
+    url: https://github.com/fortress
+  license:
+    name: ISC
+    url: https://opensource.org/licenses/ISC
+servers:
+  - url: http://localhost:3000
+    description: Local Development Server
+tags:
+  - name: Health
+    description: Service health and availability diagnostics
+  - name: Auth
+    description: User registration, email verification, session authentication, token refresh, and password recovery
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Check API health status
+      description: Returns current server health status, availability indicator, and ISO timestamp.
+      responses:
+        '200':
+          description: Server is healthy and accepting incoming requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                success: true
+                message: Server is healthy
+                timestamp: '2026-11-16T02:30:00.000Z'
+  /api/v1/auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Register a new user account
+      description: >-
+        Creates a new user profile with bcrypt-hashed password (12 salt rounds),
+        generates a SHA-256 hashed one-time email verification token (valid for 15 minutes),
+        and dispatches a verification email via SMTP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              fullName: Jane Doe
+              email: jane.doe@example.com
+              password: Password123!
+              confirmPassword: Password123!
+      responses:
+        '201':
+          description: User registered successfully; verification email sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserApiResponse'
+              example:
+                success: true
+                message: Registration successful. Please check your email to verify your account.
+                data:
+                  id: 6737f26be803bb4c5222aa10
+                  fullName: Jane Doe
+                  email: jane.doe@example.com
+                  isEmailVerified: false
+        '400':
+          description: Validation failed (invalid email, weak password, or password mismatch)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+              example:
+                success: false
+                status: fail
+                message: Validation failed
+                errors:
+                  - field: confirmPassword
+                    message: Passwords do not match
+        '409':
+          description: Email address already exists in the system
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                status: fail
+                message: Email is already registered
+  /api/v1/auth/verify-email:
+    post:
+      tags:
+        - Auth
+      summary: Verify email address via token (POST)
+      description: >-
+        Verifies user email using the one-time token received in the verification email.
+        Hashes token with SHA-256 to compare with stored record, marks user as verified,
+        and clears verification token metadata.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+            example:
+              token: 4f9b871c890a2cfeb5c94d01bfa546872cd9e81b67f1396a9d18e2bf34260a12
+      responses:
+        '200':
+          description: Email verified successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserApiResponse'
+              example:
+                success: true
+                message: Email verified successfully.
+                data:
+                  id: 6737f26be803bb4c5222aa10
+                  fullName: Jane Doe
+                  email: jane.doe@example.com
+                  isEmailVerified: true
+        '400':
+          description: Invalid, expired, or missing verification token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                status: fail
+                message: Invalid or expired verification token
+    get:
+      tags:
+        - Auth
+      summary: Verify email address via token link (GET)
+      description: >-
+        Alternative query parameter endpoint invoked when users click the link inside their verification email.
+      parameters:
+        - name: token
+          in: query
+          required: true
+          description: The raw email verification token received in email
+          schema:
+            type: string
+          example: 4f9b871c890a2cfeb5c94d01bfa546872cd9e81b67f1396a9d18e2bf34260a12
+      responses:
+        '200':
+          description: Email verified successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserApiResponse'
+        '400':
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Authenticate user credentials & issue JWT + Refresh Token
+      description: >-
+        Validates credentials, confirms email verification status, generates a
+        short-lived signed JWT access token, and issues a 7-day cryptographic refresh
+        token stored as SHA-256 hash in MongoDB.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: jane.doe@example.com
+              password: Password123!
+      responses:
+        '200':
+          description: Login successful. Returns user profile, access token, and refresh token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginApiResponse'
+              example:
+                success: true
+                message: Login successful.
+                data:
+                  user:
+                    id: 6737f26be803bb4c5222aa10
+                    fullName: Jane Doe
+                    email: jane.doe@example.com
+                    isEmailVerified: true
+                  accessToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                  refreshToken: a89c9273c52e690f058de120d939c909e46a788be4cf998782bbcd312fae2055
+        '400':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '401':
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                status: fail
+                message: Invalid email or password
+        '403':
+          description: Email address not verified yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                status: fail
+                message: Please verify your email before logging in
+  /api/v1/auth/me:
+    get:
+      tags:
+        - Auth
+      summary: Retrieve authenticated user profile
+      description: Protected route requiring a valid Bearer JWT. Decodes user ID from token payload and returns current user account details.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User profile successfully fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserApiResponse'
+              example:
+                success: true
+                message: User profile retrieved successfully.
+                data:
+                  id: 6737f26be803bb4c5222aa10
+                  fullName: Jane Doe
+                  email: jane.doe@example.com
+                  isEmailVerified: true
+        '401':
+          description: Unauthorized - Missing, invalid, or expired JWT token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/auth/refresh:
+    post:
+      tags:
+        - Auth
+      summary: Rotate refresh token & issue new access token
+      description: >-
+        Implements refresh token rotation. Atomically revokes the submitted refresh token,
+        issues a brand new refresh token, and signs a fresh access JWT token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+            example:
+              refreshToken: a89c9273c52e690f058de120d939c909e46a788be4cf998782bbcd312fae2055
+      responses:
+        '200':
+          description: Tokens rotated and refreshed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshTokenApiResponse'
+              example:
+                success: true
+                message: Tokens refreshed successfully.
+                data:
+                  accessToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                  refreshToken: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        '400':
+          description: Missing refresh token in request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                status: fail
+                message: Refresh token is required
+        '401':
+          description: Invalid, revoked, or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                status: fail
+                message: Invalid or expired refresh token
+  /api/v1/auth/forgot-password:
+    post:
+      tags:
+        - Auth
+      summary: Initiate password reset request
+      description: >-
+        Generates a 15-minute secure random reset token, stores its SHA-256 hash in user record,
+        and dispatches a password reset email with reset link. Returns an identical response
+        regardless of whether the email exists to prevent user enumeration attacks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+            example:
+              email: jane.doe@example.com
+      responses:
+        '200':
+          description: Generic security response confirming email processing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericApiResponse'
+              example:
+                success: true
+                message: If an account exists with this email, a password reset link will be sent.
+                data: null
+        '400':
+          description: Validation error (invalid email format)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+  /api/v1/auth/reset-password:
+    post:
+      tags:
+        - Auth
+      summary: Reset password using token
+      description: >-
+        Validates the reset token hash, enforces new password strength requirements,
+        updates user password with 12 bcrypt salt rounds, consumes the reset token,
+        and invalidates all existing active refresh token sessions for the account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+            example:
+              token: 7a3e9c4021feab5890bc41235de89a01
+              password: NewSecurePassword456!
+              confirmPassword: NewSecurePassword456!
+      responses:
+        '200':
+          description: Password successfully reset and sessions revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericApiResponse'
+              example:
+                success: true
+                message: Password has been reset successfully.
+                data: null
+        '400':
+          description: Validation failed or invalid/expired reset token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                status: fail
+                message: Invalid or expired reset token
+  /api/v1/auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: Log out user & revoke refresh token
+      description: Revokes the active refresh token session for the authenticated user, rendering the refresh token permanently unusable.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+            example:
+              refreshToken: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+      responses:
+        '200':
+          description: Logged out successfully; session revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericApiResponse'
+              example:
+                success: true
+                message: Logged out successfully.
+                data: null
+        '401':
+          description: Unauthorized - Missing or invalid Bearer access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'Provide JWT Access Token in Authorization header: `Bearer <token>`'
+  schemas:
+    RegisterRequest:
+      type: object
+      required:
+        - fullName
+        - email
+        - password
+        - confirmPassword
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          example: Jane Doe
+        email:
+          type: string
+          format: email
+          example: jane.doe@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: Password123!
+        confirmPassword:
+          type: string
+          format: password
+          example: Password123!
+    VerifyEmailRequest:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          example: 4f9b871c890a2cfeb5c94d01bfa546872cd9e81b67f1396a9d18e2bf34260a12
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: jane.doe@example.com
+        password:
+          type: string
+          format: password
+          example: Password123!
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          example: a89c9273c52e690f058de120d939c909e46a788be4cf998782bbcd312fae2055
+    ForgotPasswordRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          example: jane.doe@example.com
+    ResetPasswordRequest:
+      type: object
+      required:
+        - token
+        - password
+        - confirmPassword
+      properties:
+        token:
+          type: string
+          example: 7a3e9c4021feab5890bc41235de89a01
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: NewSecurePassword456!
+        confirmPassword:
+          type: string
+          format: password
+          example: NewSecurePassword456!
+    LogoutRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          example: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 6737f26be803bb4c5222aa10
+        fullName:
+          type: string
+          example: Jane Doe
+        email:
+          type: string
+          example: jane.doe@example.com
+        isEmailVerified:
+          type: boolean
+          example: true
+    UserApiResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: User profile retrieved successfully.
+        data:
+          $ref: '#/components/schemas/User'
+    LoginApiResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Login successful.
+        data:
+          type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/User'
+            accessToken:
+              type: string
+              example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+            refreshToken:
+              type: string
+              example: a89c9273c52e690f058de120d939c909e46a788be4cf998782bbcd312fae2055
+    RefreshTokenApiResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Tokens refreshed successfully.
+        data:
+          type: object
+          properties:
+            accessToken:
+              type: string
+              example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+            refreshToken:
+              type: string
+              example: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    GenericApiResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Operation completed successfully.
+        data:
+          type: object
+          nullable: true
+          example: null
+    HealthResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Server is healthy
+        timestamp:
+          type: string
+          format: date-time
+          example: '2026-11-16T02:30:00.000Z'
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        status:
+          type: string
+          example: fail
+        message:
+          type: string
+          example: Error description
+    ValidationErrorItem:
+      type: object
+      properties:
+        field:
+          type: string
+          example: confirmPassword
+        message:
+          type: string
+          example: Passwords do not match
+    ValidationErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        status:
+          type: string
+          example: fail
+        message:
+          type: string
+          example: Validation failed
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationErrorItem'
+

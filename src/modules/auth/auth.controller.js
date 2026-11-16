@@ -14,7 +14,7 @@ const register = async (req, res) => {
 };
 
 const verifyEmail = async (req, res) => {
-  const { token } = req.body;
+  const token = req.body?.token || req.query?.token;
 
   const user = await authService.verifyEmail(token);
 

@@ -17,6 +17,7 @@ const router = Router();
 router.post("/register", validate(registerSchema), authController.register);
 
 router.post("/verify-email", authController.verifyEmail);
+router.get("/verify-email", authController.verifyEmail);
 
 router.post("/login", validate(loginSchema), authController.login);
 
