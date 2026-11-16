@@ -1,4 +1,4 @@
-# 🏰 Fortress - Authentication & Authorization System
+# Fortress Academy 
 
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg?style=for-the-badge&logo=node.js)](https://nodejs.org)
 [![Express Version](https://img.shields.io/badge/express-5.3.0-blue.svg?style=for-the-badge&logo=express)](https://expressjs.com/)
@@ -12,7 +12,7 @@
 
 ---
 
-## 📑 Table of Contents
+##  Table of Contents
 
 - [Overview & Architecture](#-overview--architecture)
 - [Key Features](#-key-features)
@@ -40,7 +40,7 @@
 
 ---
 
-## 🏛 Overview & Architecture
+##  Overview & Architecture
 
 Fortress utilizes a **Modular Monolith** architecture that combines the simplicity of a single deployable unit with the clean boundaries and modularity of microservices.
 
@@ -93,35 +93,35 @@ Incoming Request
 
 ---
 
-## ✨ Key Features
+##  Key Features
 
-- **🔐 Robust Authentication**:
+- ** Robust Authentication**:
   - Secure registration with strict password policy (min 8 chars, 1 uppercase, 1 number, 1 special character).
   - Bcrypt password hashing with high-workload factor (12 salt rounds).
   - One-time verification tokens sent via HTML/text transactional email.
   - Email verification enforcement preventing unverified account logins.
-- **🔄 Secure Session & Refresh Token Rotation**:
+- ** Secure Session & Refresh Token Rotation**:
   - Dual-token strategy: Short-lived signed JWT access tokens (`15m`) + persistent refresh tokens (`7 days`).
   - Refresh token rotation (RTR): Each refresh request atomically revokes the old refresh token and issues a new pair.
   - **Zero Plaintext Database Storage**: Refresh tokens, email verification tokens, and password reset tokens are stored as **SHA-256 hashes**.
-- **🔑 Complete Password Recovery Lifecycle**:
+- ** Complete Password Recovery Lifecycle**:
   - Forgot password endpoint protected against account enumeration (identical generic response regardless of email existence).
   - Time-bounded password reset tokens (15-minute expiration).
   - Complete multi-device session termination: Resetting password invalidates all active refresh tokens for the account.
-- **🛡 Schema-Driven Validation**:
+- ** Schema-Driven Validation**:
   - Declarative request validation powered by **Zod**.
   - Detailed error reporting mapping specific fields to validation errors.
-- **⚡ Enterprise Observability & Logging**:
+- ** Enterprise Observability & Logging**:
   - Low-overhead structured JSON logging using **Pino** and **pino-http**.
   - Formatted development console output via **pino-pretty**.
-- **📚 Interactive Swagger UI & Postman Suite**:
+- ** Interactive Swagger UI & Postman Suite**:
   - Built-in Swagger UI rendered at `/api-docs`.
   - Exportable OpenAPI 3.0 specification (`swagger.json` and `swagger.yaml`).
   - Fully featured Postman collection (`Fortress.postman_collection.json`) with automated token management scripts and environment variables.
 
 ---
 
-## 💻 Tech Stack
+##  Tech Stack
 
 | Technology | Version | Purpose |
 | :--- | :--- | :--- |
@@ -140,7 +140,7 @@ Incoming Request
 
 ---
 
-## 📂 Project Directory Structure
+##  Project Directory Structure
 
 ```plaintext
 Fortress/
@@ -190,7 +190,7 @@ Fortress/
 
 ---
 
-## ⚙ Prerequisites
+##  Prerequisites
 
 Before running Fortress, ensure you have the following installed:
 
@@ -201,7 +201,7 @@ Before running Fortress, ensure you have the following installed:
 
 ---
 
-## 🚀 Installation & Setup
+##  Installation & Setup
 
 ### 1. Clone Repository & Install Dependencies
 
@@ -247,7 +247,7 @@ JWT_EXPIRES_IN=15m
 
 ---
 
-## 📋 Environment Variables
+##  Environment Variables
 
 | Variable | Type | Required | Default / Example | Description |
 | :--- | :---: | :---: | :--- | :--- |
@@ -265,7 +265,7 @@ JWT_EXPIRES_IN=15m
 
 ---
 
-## 🏃 Running the Application
+##  Running the Application
 
 ### Development Mode (with hot-reload)
 ```bash
@@ -286,13 +286,13 @@ Upon startup, you will observe the structured startup logs:
 
 ---
 
-## 📖 Interactive Swagger Documentation
+##  Interactive Swagger Documentation
 
 Fortress ships with interactive **Swagger UI** out-of-the-box.
 
 1. Start the server (`npm run dev`).
 2. Open your browser and navigate to:
-   👉 **`http://localhost:3000/api-docs`**
+    **`http://localhost:3000/api-docs`**
 
 You can inspect all schemas, test requests directly in the browser, and authorize requests using the **Authorize** button by supplying your Bearer JWT token.
 
@@ -301,7 +301,7 @@ You can inspect all schemas, test requests directly in the browser, and authoriz
 
 ---
 
-## 📬 Postman Collection & Automated Workflow
+##  Postman Collection & Automated Workflow
 
 The repository includes a production-grade Postman collection and environment:
 
@@ -323,7 +323,7 @@ The collection includes automated **Post-Response Scripts**:
 
 ---
 
-## 📡 Complete API Reference
+##  Complete API Reference
 
 All application endpoints are prefixed with `/api/v1/auth` (except `/health`).
 
@@ -626,7 +626,7 @@ Revokes the provided refresh token session for the authenticated user.
 
 ---
 
-## 🔒 Security Architecture & Best Practices
+##  Security Architecture & Best Practices
 
 1. **Zero Plaintext Tokens in Database**:
    - Verification tokens, password reset tokens, and refresh tokens are generated via `crypto.randomBytes(32).toString("hex")`.
@@ -644,7 +644,7 @@ Revokes the provided refresh token session for the authenticated user.
 
 ---
 
-## 🛑 Centralized Error Handling
+##  Centralized Error Handling
 
 All controller errors bubble up to the centralized error middleware (`src/middlewares/error.middleware.js`).
 
@@ -674,7 +674,7 @@ All controller errors bubble up to the centralized error middleware (`src/middle
 
 ---
 
-## 📄 License
+##  License
 
 This project is licensed under the [ISC License](https://opensource.org/licenses/ISC).
 
